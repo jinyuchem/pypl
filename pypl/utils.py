@@ -160,7 +160,9 @@ def parse_phonopy_h5(fileName, real_tol=1e-10):
 
     max_imag = np.max(np.abs(modes.imag))
     if max_imag > real_tol:
-        raise ValueError(f"Imaginary part of eigenmodes exceeds tolerance: max |Im| = {max_imag:.2e}")
+        raise ValueError(
+            f"Imaginary part of eigenmodes exceeds tolerance: max |Im| = {max_imag:.2e}"
+        )
 
     modes = modes.real
     return freqs, modes
@@ -221,8 +223,10 @@ def parse_phonopy_yaml(fileName="band.yaml", real_tol=1e-10):
 
 try:
     from scipy.special import eval_hermite
+
     _HERMITE = eval_hermite
 except Exception:
+
     def _HERMITE(n, y):
         """Fallback implementation of physicists' Hermite polynomial H_n(y)."""
         y = np.asarray(y)
@@ -230,8 +234,8 @@ except Exception:
             return np.ones_like(y)
         if n == 1:
             return 2.0 * y
-        Hm2 = np.ones_like(y)      # H_0
-        Hm1 = 2.0 * y              # H_1
+        Hm2 = np.ones_like(y)  # H_0
+        Hm1 = 2.0 * y  # H_1
         for k in range(1, n):
             H = 2.0 * y * Hm1 - 2.0 * k * Hm2
             Hm2, Hm1 = Hm1, H
@@ -269,8 +273,8 @@ def sho_state(n: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float
     E_n = hbar * w * (n + 0.5)
 
     # Useful constants
-    alpha = m * w / hbar                    # (length)^{-2}
-    y = np.sqrt(alpha) * x                  # dimensionless coordinate
+    alpha = m * w / hbar  # (length)^{-2}
+    y = np.sqrt(alpha) * x  # dimensionless coordinate
 
     # Normalization: (alpha/pi)^(1/4) / sqrt(2^n n!)
     prefac = (alpha / pi) ** 0.25 / sqrt(2.0**n * factorial(n))
@@ -280,7 +284,9 @@ def sho_state(n: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float
     return E_n, psi_n
 
 
-def sho_spectrum(N: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float = 1.0):
+def sho_spectrum(
+    N: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float = 1.0
+):
     """
     Compute the first N energy levels and eigenfunctions of the 1D harmonic oscillator.
 

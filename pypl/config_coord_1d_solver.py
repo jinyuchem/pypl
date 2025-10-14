@@ -56,7 +56,11 @@ class config_coord_1d_solver:
 
         wi = self.omega_i * 1e-3 * constants.eV / constants.hbar**2
         wf = self.omega_f * 1e-3 * constants.eV / constants.hbar**2
-        k = self.delta_q * constants.physical_constants["atomic mass constant"][0] ** 0.5 * 1e-10
+        k = (
+            self.delta_q
+            * constants.physical_constants["atomic mass constant"][0] ** 0.5
+            * 1e-10
+        )
 
         a = (wi - wf) / (wi + wf)
         b = 2 * k * np.sqrt(wi) * wf / (wi + wf)
@@ -69,14 +73,23 @@ class config_coord_1d_solver:
 
         f[0, 1] = 1 / np.sqrt(2) * d * f[0, 0]
         for j in range(2, nf):
-            f[0, j] = 1 / np.sqrt(2 * j) * d * f[0, j - 1] + np.sqrt((j - 1) / j) * c * f[0, j - 2]
+            f[0, j] = (
+                1 / np.sqrt(2 * j) * d * f[0, j - 1]
+                + np.sqrt((j - 1) / j) * c * f[0, j - 2]
+            )
 
         f[1, 0] = 1 / np.sqrt(2) * b * f[0, 0]
         for i in range(2, ni):
-            f[i, 0] = 1 / np.sqrt(2 * i) * b * f[i - 1, 0] + np.sqrt((i - 1) / i) * a * f[i - 2, 0]
+            f[i, 0] = (
+                1 / np.sqrt(2 * i) * b * f[i - 1, 0]
+                + np.sqrt((i - 1) / i) * a * f[i - 2, 0]
+            )
 
         for j in range(1, nf):
-            f[1, j] = 1 / np.sqrt(2 * 1) * b * f[0, j] + 1 / 2 * np.sqrt(j / 1) * e * f[0, j - 1]
+            f[1, j] = (
+                1 / np.sqrt(2 * 1) * b * f[0, j]
+                + 1 / 2 * np.sqrt(j / 1) * e * f[0, j - 1]
+            )
 
         for i in range(2, ni):
             for j in range(1, nf):
@@ -126,7 +139,9 @@ class config_coord_1d_solver:
                 else:
                     fq[i, j] = np.sqrt(i + 1) * f[i + 1, j] + np.sqrt(i) * f[i - 1, j]
 
-        prefactor = np.sqrt(constants.hbar / 2 / (self.omega_i * 1e-3 * constants.eV / constants.hbar))
+        prefactor = np.sqrt(
+            constants.hbar / 2 / (self.omega_i * 1e-3 * constants.eV / constants.hbar)
+        )
         fq = fq * prefactor
 
         # the unit of the fq is kg^{1/2} \cdot m
@@ -168,7 +183,9 @@ class config_coord_1d_solver:
                 else:
                     fq[i, j] = np.sqrt(j + 1) * f[i, j + 1] + np.sqrt(j) * f[i, j - 1]
 
-        prefactor = np.sqrt(constants.hbar / 2 / (self.omega_f * 1e-3 * constants.eV / constants.hbar))
+        prefactor = np.sqrt(
+            constants.hbar / 2 / (self.omega_f * 1e-3 * constants.eV / constants.hbar)
+        )
         fq = fq * prefactor
 
         # the unit of the fq is kg^{1/2} \cdot m
@@ -266,7 +283,9 @@ class config_coord_1d_solver:
         bz_factor = np.exp(-(ene * 1e-3 * constants.eV) / (constants.k * T))
         return bz_factor
 
-    def bulid_fc_lsp(self, eneaxis=None, temp=4, sigma=[10, 10], zpl_lorentzian=True, gamma=1):
+    def bulid_fc_lsp(
+        self, eneaxis=None, temp=4, sigma=[10, 10], zpl_lorentzian=True, gamma=1
+    ):
         r"""
         Build the Franck–Condon (FC) lineshape function.
 
@@ -302,7 +321,10 @@ class config_coord_1d_solver:
             # meV
             eneaxis = np.linspace(-1000, 1000, 2001)
 
-        energy_v = -self.omega_i * np.arange(self.ni)[:, None] + self.omega_f * np.arange(self.nf)[None, :]
+        energy_v = (
+            -self.omega_i * np.arange(self.ni)[:, None]
+            + self.omega_f * np.arange(self.nf)[None, :]
+        )
 
         prefactors = self.BZ(self.omega_i * np.arange(self.ni), temp)
         # normalization
@@ -312,7 +334,9 @@ class config_coord_1d_solver:
             eneaxis[None, None, :], energy_v[:, :, None], sigma
         )
         if zpl_lorentzian:
-            lineshape[0, 0, :] = (self.fc_ints[0, 0] ** 2 * self.Lorentzian(eneaxis, 0.0, gamma))
+            lineshape[0, 0, :] = self.fc_ints[0, 0] ** 2 * self.Lorentzian(
+                eneaxis, 0.0, gamma
+            )
         lineshape = np.sum(prefactors[:, None, None] * lineshape, axis=(0, 1))
 
         print("Integral check:", np.sum(lineshape) * (eneaxis[1] - eneaxis[0]))
@@ -322,7 +346,16 @@ class config_coord_1d_solver:
 
         return self.eneaxis, self.fc_lineshape
 
-    def bulid_fcht_lsp(self, reldtdmdq, fc_ints_q, eneaxis=None, temp=4, sigma=[10, 10], zpl_lorentzian=True, gamma=1):
+    def bulid_fcht_lsp(
+        self,
+        reldtdmdq,
+        fc_ints_q,
+        eneaxis=None,
+        temp=4,
+        sigma=[10, 10],
+        zpl_lorentzian=True,
+        gamma=1,
+    ):
         r"""
         Build the Franck-Condon-Herzberg-Teller (FCHT) lineshape function.
 
@@ -357,26 +390,55 @@ class config_coord_1d_solver:
             # meV
             eneaxis = np.linspace(-1000, 1000, 2001)
 
-        energy_v = -self.omega_i * np.arange(self.ni)[:, None] + self.omega_f * np.arange(self.nf)[None, :]
+        energy_v = (
+            -self.omega_i * np.arange(self.ni)[:, None]
+            + self.omega_f * np.arange(self.nf)[None, :]
+        )
 
         prefactors = self.BZ(self.omega_i * np.arange(self.ni), temp)
         # normalization
         prefactors /= np.sum(prefactors)
 
-        lineshape = (self.fc_ints[:-1, :-1][:, :, None] * fc_ints_q[:-1, :-1][:, :, None]
-                     * self.Gaussian(eneaxis[None, None, :], energy_v[:-1, :-1, None], sigma))
+        lineshape = (
+            self.fc_ints[:-1, :-1][:, :, None]
+            * fc_ints_q[:-1, :-1][:, :, None]
+            * self.Gaussian(eneaxis[None, None, :], energy_v[:-1, :-1, None], sigma)
+        )
         if zpl_lorentzian:
-            lineshape[0, 0, :] = (self.fc_ints[0, 0] * fc_ints_q[0, 0] * self.Lorentzian(eneaxis, 0.0, gamma))
+            lineshape[0, 0, :] = (
+                self.fc_ints[0, 0]
+                * fc_ints_q[0, 0]
+                * self.Lorentzian(eneaxis, 0.0, gamma)
+            )
         lineshape = np.sum(prefactors[:-1, None, None] * lineshape, axis=(0, 1))
 
-        lineshape = lineshape * 2 * (reldtdmdq / (1e-10 * constants.physical_constants["atomic mass constant"][0] ** 0.5))
+        lineshape = (
+            lineshape
+            * 2
+            * (
+                reldtdmdq
+                / (
+                    1e-10
+                    * constants.physical_constants["atomic mass constant"][0] ** 0.5
+                )
+            )
+        )
 
         self.eneaxis = eneaxis
         self.fcht_lineshape = lineshape
 
         return self.eneaxis, self.fcht_lineshape
 
-    def bulid_ht_lsp(self, reldtdmdq, fc_ints_q, eneaxis=None, temp=4, sigma=[10, 10], zpl_lorentzian=True, gamma=1):
+    def bulid_ht_lsp(
+        self,
+        reldtdmdq,
+        fc_ints_q,
+        eneaxis=None,
+        temp=4,
+        sigma=[10, 10],
+        zpl_lorentzian=True,
+        gamma=1,
+    ):
         r"""
         Build the Herzberg-Teller (HT) lineshape function.
 
@@ -410,25 +472,44 @@ class config_coord_1d_solver:
             # meV
             eneaxis = np.linspace(-1000, 1000, 2001)
 
-        energy_v = -self.omega_i * np.arange(self.ni)[:, None] + self.omega_f * np.arange(self.nf)[None, :]
+        energy_v = (
+            -self.omega_i * np.arange(self.ni)[:, None]
+            + self.omega_f * np.arange(self.nf)[None, :]
+        )
 
         prefactors = self.BZ(self.omega_i * np.arange(self.ni), temp)
         # normalization
         prefactors /= np.sum(prefactors)
 
-        lineshape = (fc_ints_q[:-1, :-1][:, :, None]**2 * self.Gaussian(eneaxis[None, None, :], energy_v[:-1, :-1, None], sigma))
+        lineshape = fc_ints_q[:-1, :-1][:, :, None] ** 2 * self.Gaussian(
+            eneaxis[None, None, :], energy_v[:-1, :-1, None], sigma
+        )
         if zpl_lorentzian:
-            lineshape[0, 0, :] = (fc_ints_q[0, 0]**2 * self.Lorentzian(eneaxis, 0.0, gamma))
+            lineshape[0, 0, :] = fc_ints_q[0, 0] ** 2 * self.Lorentzian(
+                eneaxis, 0.0, gamma
+            )
         lineshape = np.sum(prefactors[:-1, None, None] * lineshape, axis=(0, 1))
 
-        lineshape = lineshape * (reldtdmdq / (1e-10 * constants.physical_constants["atomic mass constant"][0] ** 0.5))**2
+        lineshape = (
+            lineshape
+            * (
+                reldtdmdq
+                / (
+                    1e-10
+                    * constants.physical_constants["atomic mass constant"][0] ** 0.5
+                )
+            )
+            ** 2
+        )
 
         self.eneaxis = eneaxis
         self.ht_lineshape = lineshape
 
         return self.eneaxis, self.ht_lineshape
 
-    def compute_spectrum(self, eneaxis=None, linshape=None, tdm=1.0, zpl=0.0, spectrum_type="PL"):
+    def compute_spectrum(
+        self, eneaxis=None, linshape=None, tdm=1.0, zpl=0.0, spectrum_type="PL"
+    ):
         r"""
         Compute the optical spectrum from the FC lineshape.
 
@@ -533,7 +614,11 @@ if __name__ == "__main__":
 
     ccd_pl.compute_franck_condon_integrals(ni=order_es, nf=order_gs)
     ccd_pl.bulid_fc_lsp(
-        eneaxis=np.linspace(ene_range[0], ene_range[1], resol), temp=temp, sigma=sigma, zpl_lorentzian=True, gamma=gamma
+        eneaxis=np.linspace(ene_range[0], ene_range[1], resol),
+        temp=temp,
+        sigma=sigma,
+        zpl_lorentzian=True,
+        gamma=gamma,
     )
 
     pl_spectrum = ccd_pl.compute_spectrum(tdm=tdm, zpl=zpl, spectrum_type="PL")
@@ -543,7 +628,11 @@ if __name__ == "__main__":
 
     ccd_abs.compute_franck_condon_integrals(ni=order_gs, nf=order_es)
     ccd_abs.bulid_fc_lsp(
-        eneaxis=np.linspace(ene_range[0], ene_range[1], resol), temp=temp, sigma=sigma, zpl_lorentzian=True, gamma=gamma
+        eneaxis=np.linspace(ene_range[0], ene_range[1], resol),
+        temp=temp,
+        sigma=sigma,
+        zpl_lorentzian=True,
+        gamma=gamma,
     )
 
     abs_spectrum = ccd_abs.compute_spectrum(tdm=tdm, zpl=zpl, spectrum_type="Abs")
@@ -559,7 +648,9 @@ if __name__ == "__main__":
 
     ax.plot(
         pl_spectrum[0] * 1e-3,
-        pl_spectrum[1] / (np.sum(pl_spectrum[1]) * abs(pl_spectrum[0][1] - pl_spectrum[0][0])) * 1e3,
+        pl_spectrum[1]
+        / (np.sum(pl_spectrum[1]) * abs(pl_spectrum[0][1] - pl_spectrum[0][0]))
+        * 1e3,
         color=red,
         linewidth=1,
         linestyle="-",
@@ -567,7 +658,9 @@ if __name__ == "__main__":
     )
     ax.plot(
         abs_spectrum[0] * 1e-3,
-        abs_spectrum[1] / (np.sum(abs_spectrum[1]) * abs(abs_spectrum[0][1] - abs_spectrum[0][0])) * 1e3,
+        abs_spectrum[1]
+        / (np.sum(abs_spectrum[1]) * abs(abs_spectrum[0][1] - abs_spectrum[0][0]))
+        * 1e3,
         color=blue,
         linewidth=1,
         linestyle="-",
