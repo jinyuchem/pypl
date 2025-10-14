@@ -39,9 +39,7 @@ class lineshape:
             max(self.hrf["freqs"]) - min(self.hrf["freqs"])
         ) * (self.hrf["freqs"] - min(self.hrf["freqs"]))
 
-    def compute_lineshape_numerical_integration(
-        self, temp, sigma, zpl_broadening, time_axis, ene_axis
-    ):
+    def compute_lineshape_numerical_integration(self, temp, sigma, zpl_broadening, time_axis, ene_axis):
         r"""
         Compute the lineshape function by direct numerical integration.
 
@@ -81,26 +79,13 @@ class lineshape:
         self.time_axis = time_axis * 1e-15
         self.ene_axis = ene_axis * constants.eV * 1e-3
         self.f_sigma()
-        self.ph_occ = 1 / (
-            np.exp(
-                (self.hrf["freqs"] * constants.hbar) / (constants.Boltzmann * self.temp)
-            )
-            - 1
-        )
+        self.ph_occ = 1 / (np.exp((self.hrf["freqs"] * constants.hbar) / (constants.Boltzmann * self.temp)) - 1)
 
-        ReS_t = np.exp(
-            -self.time_axis[None, :] ** 2
-            * self.all_sigma[:, None] ** 2
-            / 2
-            / constants.hbar**2
-        ) * np.cos(self.hrf["freqs"][:, None] * self.time_axis[None, :])
+        ReS_t = np.exp(-self.time_axis[None, :] ** 2 * self.all_sigma[:, None] ** 2 / 2 / constants.hbar**2) * np.cos(
+            self.hrf["freqs"][:, None] * self.time_axis[None, :]
+        )
         ImS_t = (
-            np.exp(
-                -self.time_axis[None, :] ** 2
-                * self.all_sigma[:, None] ** 2
-                / 2
-                / constants.hbar**2
-            )
+            np.exp(-self.time_axis[None, :] ** 2 * self.all_sigma[:, None] ** 2 / 2 / constants.hbar**2)
             * (-1)
             * np.sin(self.hrf["freqs"][:, None] * self.time_axis[None, :])
         )
@@ -111,12 +96,7 @@ class lineshape:
 
         if self.temp > 0:
             ReC_t = (
-                np.exp(
-                    -self.time_axis[None, :] ** 2
-                    * self.all_sigma[:, None] ** 2
-                    / 2
-                    / constants.hbar**2
-                )
+                np.exp(-self.time_axis[None, :] ** 2 * self.all_sigma[:, None] ** 2 / 2 / constants.hbar**2)
                 * np.cos(self.hrf["freqs"][:, None] * self.time_axis[None, :])
                 * self.ph_occ[:, None]
             )
@@ -135,9 +115,7 @@ class lineshape:
         ex = np.exp(-(np.abs(self.time_axis) * self.zpl_broadening / constants.hbar))
 
         theta = self.time_axis[None, :] * self.ene_axis[:, None] / constants.hbar
-        integrand = (gr[None, :] * np.cos(theta) - gi[None, :] * np.sin(theta)) * ex[
-            None, :
-        ]
+        integrand = (gr[None, :] * np.cos(theta) - gi[None, :] * np.sin(theta)) * ex[None, :]
         lineshape = simps(integrand, x=self.time_axis, axis=1)
 
         # unit conversion for lineshape
@@ -146,9 +124,7 @@ class lineshape:
         # unit from Joule to meV
         new_ene_axis = self.ene_axis / constants.eV * 1000
 
-        print(
-            "Integral check:", np.sum(lineshape) * (new_ene_axis[1] - new_ene_axis[0])
-        )
+        print("Integral check:", np.sum(lineshape) * (new_ene_axis[1] - new_ene_axis[0]))
 
         self.lineshape = (new_ene_axis, lineshape)
 
@@ -213,19 +189,10 @@ class lineshape:
         print("d_t (s):", d_t)
 
         self.f_sigma()
-        self.ph_occ = 1 / (
-            np.exp(
-                (self.hrf["freqs"] * constants.hbar) / (constants.Boltzmann * self.temp)
-            )
-            - 1
-        )
+        self.ph_occ = 1 / (np.exp((self.hrf["freqs"] * constants.hbar) / (constants.Boltzmann * self.temp)) - 1)
 
         # Compute S(t)
-        gauss_t = np.exp(
-            -0.5
-            * (self.all_sigma[:, None] ** 2 / constants.hbar**2)
-            * (time_axis[None, :] ** 2)
-        )
+        gauss_t = np.exp(-0.5 * (self.all_sigma[:, None] ** 2 / constants.hbar**2) * (time_axis[None, :] ** 2))
         phase_t = np.exp(1j * self.hrf["freqs"][:, None] * time_axis[None, :])
         S_t_modes = gauss_t * phase_t
         S_t = np.dot(self.hrf["hr_factors"], S_t_modes)
@@ -242,9 +209,7 @@ class lineshape:
             exponent = S_t - S_0
 
         # Time-domain ZPL damping
-        zpl_damping = np.exp(
-            -np.abs(time_axis) * (self.zpl_broadening / constants.hbar)
-        )
+        zpl_damping = np.exp(-np.abs(time_axis) * (self.zpl_broadening / constants.hbar))
 
         # Final G(t)
         G_t = np.exp(exponent) * zpl_damping

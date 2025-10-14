@@ -169,9 +169,7 @@ class hr_solver:
             Interpolated linewidths :math:`\sigma(\omega_k)` in meV.
         """
 
-        collect_sigma = sigma[0] - (sigma[0] - sigma[1]) / (max(freqs) - min(freqs)) * (
-            freqs - min(freqs)
-        )
+        collect_sigma = sigma[0] - (sigma[0] - sigma[1]) / (max(freqs) - min(freqs)) * (freqs - min(freqs))
         return collect_sigma
 
     def compute_spectral_density(self, hrf_dict, energy_axis=None, sigma=[6.0, 1.5]):
@@ -342,9 +340,7 @@ class hr_solver:
         """
 
         if abs(lineshape_energy_range[0] + lineshape_energy_range[1]) > 1e-8:
-            raise ValueError(
-                "Energy range must be symmetric around zero: expected start = -end."
-            )
+            raise ValueError("Energy range must be symmetric around zero: expected start = -end.")
 
         energy_axis = np.linspace(
             lineshape_energy_range[0],
@@ -401,11 +397,6 @@ class hr_solver:
             raise ValueError("Invalid spectrum type")
 
         # normalization
-        spectrum = (
-            spectrum
-            / sum(spectrum)
-            / abs(energy_axis_out[1] - energy_axis_out[0])
-            * 1000
-        )
+        spectrum = spectrum / sum(spectrum) / abs(energy_axis_out[1] - energy_axis_out[0]) * 1000
 
         return energy_axis_out, spectrum

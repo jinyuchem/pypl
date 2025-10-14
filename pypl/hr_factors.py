@@ -183,9 +183,7 @@ class hr_factors:
 
         missing = [sym for sym in self.atomic_symbols if sym not in mass_list]
         if missing:
-            raise ValueError(
-                f"Missing atomic masses for the following elements: {', '.join(missing)}"
-            )
+            raise ValueError(f"Missing atomic masses for the following elements: {', '.join(missing)}")
 
         self.masses = np.array([mass_list[sym] for sym in self.atomic_symbols])
         self.masses *= constants.physical_constants["atomic mass constant"][0]
@@ -218,27 +216,18 @@ class hr_factors:
         mass_forces = mass_forces.ravel()
 
         modes = np.reshape(self.modes, (self.nom, self.nom))
-        deltaq = np.dot(
-            modes[self.nom_translational + self.nom_imag_freq :, :], mass_forces
-        )
+        deltaq = np.dot(modes[self.nom_translational + self.nom_imag_freq :, :], mass_forces)
         deltaq = deltaq / self.freqs[self.nom_translational + self.nom_imag_freq :] ** 2
 
         print(
             "Total \Delta Q is % .12e amu^{0.5} \AA"
-            % (
-                np.linalg.norm(deltaq)
-                / constants.physical_constants["atomic mass constant"][0] ** 0.5
-                * 1e10
-            )
+            % (np.linalg.norm(deltaq) / constants.physical_constants["atomic mass constant"][0] ** 0.5 * 1e10)
         )
 
         self.hrf = np.concatenate(
             (
                 np.zeros(self.nom_translational + self.nom_imag_freq, dtype=np.float64),
-                deltaq**2
-                * self.freqs[self.nom_translational + self.nom_imag_freq :]
-                / 2
-                / constants.hbar,
+                deltaq**2 * self.freqs[self.nom_translational + self.nom_imag_freq :] / 2 / constants.hbar,
             )
         )
 
@@ -284,25 +273,16 @@ class hr_factors:
         mass_dis = mass_dis.flatten()
 
         modes = np.reshape(self.modes, (self.nom, self.nom))
-        deltaq = np.dot(
-            modes[self.nom_translational + self.nom_imag_freq :, :], mass_dis
-        )
+        deltaq = np.dot(modes[self.nom_translational + self.nom_imag_freq :, :], mass_dis)
 
         print(
             "Total \Delta Q is % .12e amu^{0.5} \AA"
-            % (
-                np.linalg.norm(deltaq)
-                / constants.physical_constants["atomic mass constant"][0] ** 0.5
-                * 1e10
-            )
+            % (np.linalg.norm(deltaq) / constants.physical_constants["atomic mass constant"][0] ** 0.5 * 1e10)
         )
 
         self.hrf = np.concatenate(
             (
                 np.zeros(self.nom_translational + self.nom_imag_freq, dtype=np.float64),
-                deltaq**2
-                * self.freqs[self.nom_translational + self.nom_imag_freq :]
-                / 2
-                / constants.hbar,
+                deltaq**2 * self.freqs[self.nom_translational + self.nom_imag_freq :] / 2 / constants.hbar,
             )
         )

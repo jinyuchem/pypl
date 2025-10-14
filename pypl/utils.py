@@ -160,9 +160,7 @@ def parse_phonopy_h5(fileName, real_tol=1e-10):
 
     max_imag = np.max(np.abs(modes.imag))
     if max_imag > real_tol:
-        raise ValueError(
-            f"Imaginary part of eigenmodes exceeds tolerance: max |Im| = {max_imag:.2e}"
-        )
+        raise ValueError(f"Imaginary part of eigenmodes exceeds tolerance: max |Im| = {max_imag:.2e}")
 
     modes = modes.real
     return freqs, modes
@@ -284,9 +282,7 @@ def sho_state(n: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float
     return E_n, psi_n
 
 
-def sho_spectrum(
-    N: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float = 1.0
-):
+def sho_spectrum(N: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float = 1.0):
     """
     Compute the first N energy levels and eigenfunctions of the 1D harmonic oscillator.
 
