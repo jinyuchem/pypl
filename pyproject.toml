@@ -21,6 +21,7 @@ dependencies = [
     "h5py",
     "pyyaml",
     "sphinx",
+    "nbsphinx",
     "sphinx_rtd_theme",
 ]
 version = "1.0"

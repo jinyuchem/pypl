@@ -1,4 +1,5 @@
 import numpy as np
+from math import factorial, sqrt, pi
 import xml.etree.ElementTree as ET
 import h5py
 import yaml
@@ -216,3 +217,95 @@ def parse_phonopy_yaml(fileName="band.yaml", real_tol=1e-10):
                 modes[i, a, d] = float(real)
 
     return freqs, modes
+
+
+try:
+    from scipy.special import eval_hermite
+    _HERMITE = eval_hermite
+except Exception:
+    def _HERMITE(n, y):
+        """Fallback implementation of physicists' Hermite polynomial H_n(y)."""
+        y = np.asarray(y)
+        if n == 0:
+            return np.ones_like(y)
+        if n == 1:
+            return 2.0 * y
+        Hm2 = np.ones_like(y)      # H_0
+        Hm1 = 2.0 * y              # H_1
+        for k in range(1, n):
+            H = 2.0 * y * Hm1 - 2.0 * k * Hm2
+            Hm2, Hm1 = Hm1, H
+        return Hm1
+
+
+def sho_state(n: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float = 1.0):
+    """
+    Compute the normalized eigenstate of the 1D quantum harmonic oscillator.
+
+    Parameters
+    ----------
+    n : int
+        Quantum number (n >= 0).
+    x : array_like
+        Real-space grid points.
+    m : float, optional
+        Mass (default is 1.0).
+    w : float, optional
+        Angular frequency (default is 1.0).
+    hbar : float, optional
+        Reduced Planck constant (default is 1.0).
+
+    Returns
+    -------
+    E_n : float
+        Energy eigenvalue, :math:`E_n = \hbar \omega (n + 1/2)`.
+    psi_n : ndarray of shape (len(x),)
+        Normalized wavefunction values :math:`\psi_n(x)` on the grid `x`.
+    """
+    x = np.asarray(x, dtype=float)
+    assert n >= 0 and int(n) == n, "n must be a nonnegative integer"
+
+    # Energy
+    E_n = hbar * w * (n + 0.5)
+
+    # Useful constants
+    alpha = m * w / hbar                    # (length)^{-2}
+    y = np.sqrt(alpha) * x                  # dimensionless coordinate
+
+    # Normalization: (alpha/pi)^(1/4) / sqrt(2^n n!)
+    prefac = (alpha / pi) ** 0.25 / sqrt(2.0**n * factorial(n))
+
+    # Wavefunction
+    psi_n = prefac * np.exp(-0.5 * y**2) * _HERMITE(n, y)
+    return E_n, psi_n
+
+
+def sho_spectrum(N: int, x: np.ndarray, m: float = 1.0, w: float = 1.0, hbar: float = 1.0):
+    """
+    Compute the first N energy levels and eigenfunctions of the 1D harmonic oscillator.
+
+    Parameters
+    ----------
+    N : int
+        Number of states to compute.
+    x : ndarray
+        Real-space grid points.
+    m : float, optional
+        Mass (default is 1.0).
+    w : float, optional
+        Angular frequency (default is 1.0).
+    hbar : float, optional
+        Reduced Planck constant (default is 1.0).
+
+    Returns
+    -------
+    E : ndarray of shape (N,)
+        Energies of the first N eigenstates.
+    Psi : ndarray of shape (len(x), N)
+        Wavefunctions, where column k corresponds to ψ_k(x).
+    """
+    E = np.empty(N)
+    Psi = np.empty((len(x), N))
+    for n in range(N):
+        E[n], Psi[:, n] = sho_state(n, x, m=m, w=w, hbar=hbar)
+    return E, Psi

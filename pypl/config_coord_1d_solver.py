@@ -90,6 +90,90 @@ class config_coord_1d_solver:
         self.ni = ni
         self.nf = nf
 
+    def compute_q_integrals_left(self):
+        r"""
+        Compute integrals of the coordinate operator $Q$ acting on the
+        **initial-state (left) wavefunction**.
+
+        .. math::
+
+            \langle \chi_i(Q) \mid Q \mid \chi_f(Q - \Delta Q) \rangle
+            = \sqrt{\tfrac{\hbar}{2\omega_i}}
+            \left[
+                \sqrt{n_i + 1}\,\langle \chi_{i+1}(Q) \mid \chi_f(Q - \Delta Q)\rangle
+            + \sqrt{n_i}\,\langle \chi_{i-1}(Q) \mid \chi_f(Q - \Delta Q)\rangle
+            \right]
+
+        Parameters
+        ----------
+        None (uses `self.fc_ints` and `self.omega_i`)
+
+        Returns
+        -------
+        None
+            Results are stored in `self.fc_ints_q_left` as an ndarray of shape (ni, nf).
+            Units: kg$^{1/2}\cdot$m.
+        """
+
+        fq = np.zeros((self.ni, self.nf))
+        f = self.fc_ints
+        for i in range(self.ni):
+            for j in range(self.nf):
+                if i == 0:
+                    fq[i, j] = np.sqrt(i + 1) * f[i + 1, j]
+                elif i == self.ni - 1:
+                    fq[i, j] = np.sqrt(i) * f[i - 1, j]
+                else:
+                    fq[i, j] = np.sqrt(i + 1) * f[i + 1, j] + np.sqrt(i) * f[i - 1, j]
+
+        prefactor = np.sqrt(constants.hbar / 2 / (self.omega_i * 1e-3 * constants.eV / constants.hbar))
+        fq = fq * prefactor
+
+        # the unit of the fq is kg^{1/2} \cdot m
+        self.fc_ints_q_left = fq
+
+    def compute_q_integrals_right(self):
+        r"""
+        Compute integrals of the coordinate operator $Q$ acting on the
+        **final-state (right) wavefunction**.
+
+        .. math::
+
+            \langle \chi_i(Q) \mid (Q - \Delta Q) \mid \chi_f(Q - \Delta Q) \rangle
+            = \sqrt{\tfrac{\hbar}{2\omega_f}}
+            \left[
+                \sqrt{n_f + 1}\,\langle \chi_i(Q) \mid \chi_{f+1}(Q - \Delta Q)\rangle
+            + \sqrt{n_f}\,\langle \chi_i(Q) \mid \chi_{f-1}(Q - \Delta Q)\rangle
+            \right]
+
+        Parameters
+        ----------
+        None (uses `self.fc_ints` and `self.omega_f`)
+
+        Returns
+        -------
+        None
+            Results are stored in `self.fc_ints_q_right` as an ndarray of shape (ni, nf).
+            Units: kg$^{1/2}\cdot$m.
+        """
+
+        fq = np.zeros((self.ni, self.nf))
+        f = self.fc_ints
+        for i in range(self.ni):
+            for j in range(self.nf):
+                if j == 0:
+                    fq[i, j] = np.sqrt(j + 1) * f[i, j + 1]
+                elif j == self.nf - 1:
+                    fq[i, j] = np.sqrt(j) * f[i, j - 1]
+                else:
+                    fq[i, j] = np.sqrt(j + 1) * f[i, j + 1] + np.sqrt(j) * f[i, j - 1]
+
+        prefactor = np.sqrt(constants.hbar / 2 / (self.omega_f * 1e-3 * constants.eV / constants.hbar))
+        fq = fq * prefactor
+
+        # the unit of the fq is kg^{1/2} \cdot m
+        self.fc_ints_q_right = fq
+
     @staticmethod
     def Gaussian(x, mu, sigma_r, sigma_factor=160):
         r"""
@@ -182,33 +266,29 @@ class config_coord_1d_solver:
         bz_factor = np.exp(-(ene * 1e-3 * constants.eV) / (constants.k * T))
         return bz_factor
 
-    def bulid_fc_lsp(self, eneaxis=None, temp=4, sigma=10, zpl_lorentzian=True, gamma=1):
+    def bulid_fc_lsp(self, eneaxis=None, temp=4, sigma=[10, 10], zpl_lorentzian=True, gamma=1):
         r"""
-        Build the Franck-Condon (FC) lineshape function.
-
-        The spectrum is given by
+        Build the Franck–Condon (FC) lineshape function.
 
         .. math::
 
-            I(E) = \sum_{i, j} p_i \, |F_{ij}|^2 \, G(E; E_{ij}, \sigma)
+            I(E) = \sum_{n_i,n_f} p_{n_i}(T)\, |F_{n_i n_f}|^2 \, G(E; E_{n_i n_f}, \sigma)
 
-        where :math:`p_i` is the Boltzmann prefactor, :math:`F_{ij}` are
-        Franck-Condon integrals, and :math:`G` is a Gaussian (or Lorentzian
-        for the ZPL).
+        where $p_{n_i}(T)$ are Boltzmann weights, $F_{n_i n_f}$ are Franck–Condon
+        overlap integrals, and $G$ is a Gaussian (or Lorentzian for the ZPL).
 
         Parameters
         ----------
         eneaxis : ndarray, optional
-            Energy axis in meV. Default is `np.linspace(-1000, 1000, 2001)`.
+            Energy axis in meV. Default: `np.linspace(-1000, 1000, 2001)`.
         temp : float, optional
-            Temperature in Kelvin. Default is 4 K.
-        sigma : float, optional
-            Gaussian broadening width. Default is 10 meV.
+            Temperature (K). Default is 4.
+        sigma : list of float, optional
+            Broadening range for Gaussian (min, max), in meV. Default is [10, 10].
         zpl_lorentzian : bool, optional
-            Replace zero-phonon line (ZPL) Gaussian with Lorentzian.
-            Default is True.
+            If True, replace the zero-phonon line (ZPL) Gaussian with a Lorentzian. Default is True.
         gamma : float, optional
-            Lorentzian broadening parameter for ZPL. Default is 1 meV.
+            Lorentzian broadening parameter (meV). Default is 1.
 
         Returns
         -------
@@ -222,25 +302,18 @@ class config_coord_1d_solver:
             # meV
             eneaxis = np.linspace(-1000, 1000, 2001)
 
-        self.temp = temp
-        self.sigma = sigma
-        self.zpl_lorentzian = zpl_lorentzian
-        self.gamma = gamma
-
-        self.energy_v = -self.omega_i * np.arange(self.ni)[:, None] + self.omega_f * np.arange(self.nf)[None, :]
+        energy_v = -self.omega_i * np.arange(self.ni)[:, None] + self.omega_f * np.arange(self.nf)[None, :]
 
         prefactors = self.BZ(self.omega_i * np.arange(self.ni), temp)
         # normalization
         prefactors /= np.sum(prefactors)
-        self.prefactors = prefactors
 
         lineshape = self.fc_ints[:, :][:, :, None] ** 2 * self.Gaussian(
-            eneaxis[None, None, :], self.energy_v[:, :, None], sigma
+            eneaxis[None, None, :], energy_v[:, :, None], sigma
         )
-        lineshape = np.sum(prefactors[:, None, None] * lineshape, axis=(0, 1))
         if zpl_lorentzian:
-            lineshape -= self.fc_ints[0, 0] ** 2 * self.Gaussian(eneaxis, 0.0, sigma)
-            lineshape += self.fc_ints[0, 0] ** 2 * self.Lorentzian(eneaxis, 0.0, gamma)
+            lineshape[0, 0, :] = (self.fc_ints[0, 0] ** 2 * self.Lorentzian(eneaxis, 0.0, gamma))
+        lineshape = np.sum(prefactors[:, None, None] * lineshape, axis=(0, 1))
 
         print("Integral check:", np.sum(lineshape) * (eneaxis[1] - eneaxis[0]))
 
@@ -248,6 +321,112 @@ class config_coord_1d_solver:
         self.fc_lineshape = lineshape
 
         return self.eneaxis, self.fc_lineshape
+
+    def bulid_fcht_lsp(self, reldtdmdq, fc_ints_q, eneaxis=None, temp=4, sigma=[10, 10], zpl_lorentzian=True, gamma=1):
+        r"""
+        Build the Franck-Condon-Herzberg-Teller (FCHT) lineshape function.
+
+        This term corresponds to the interference between the FC and HT
+        contributions:
+
+        .. math::
+
+            I_{\mathrm{FCHT}}(E) \propto
+            2 \,\mu(0)\,\frac{d\mu}{dQ}\,
+            \sum_{n_i,n_f} p_{n_i}(T)\,
+            F_{n_i n_f}\,Q_{n_i n_f}\,G(E; E_{n_i n_f}, \sigma)
+
+        Parameters
+        ----------
+        reldtdmdq : float
+            Derivative of the transition dipole moment with respect to $Q$,
+            expressed in atomic units scaled to Å·amu$^{1/2}$.
+        fc_ints_q : ndarray
+            Precomputed integrals $\langle \chi \mid Q \mid \chi \rangle$.
+        eneaxis, temp, sigma, zpl_lorentzian, gamma : see `bulid_fc_lsp`.
+
+        Returns
+        -------
+        eneaxis : ndarray
+            Energy axis (meV).
+        fcht_lineshape : ndarray
+            Computed FCHT contribution to the lineshape.
+        """
+
+        if eneaxis is None:
+            # meV
+            eneaxis = np.linspace(-1000, 1000, 2001)
+
+        energy_v = -self.omega_i * np.arange(self.ni)[:, None] + self.omega_f * np.arange(self.nf)[None, :]
+
+        prefactors = self.BZ(self.omega_i * np.arange(self.ni), temp)
+        # normalization
+        prefactors /= np.sum(prefactors)
+
+        lineshape = (self.fc_ints[:-1, :-1][:, :, None] * fc_ints_q[:-1, :-1][:, :, None]
+                     * self.Gaussian(eneaxis[None, None, :], energy_v[:-1, :-1, None], sigma))
+        if zpl_lorentzian:
+            lineshape[0, 0, :] = (self.fc_ints[0, 0] * fc_ints_q[0, 0] * self.Lorentzian(eneaxis, 0.0, gamma))
+        lineshape = np.sum(prefactors[:-1, None, None] * lineshape, axis=(0, 1))
+
+        lineshape = lineshape * 2 * (reldtdmdq / (1e-10 * constants.physical_constants["atomic mass constant"][0] ** 0.5))
+
+        self.eneaxis = eneaxis
+        self.fcht_lineshape = lineshape
+
+        return self.eneaxis, self.fcht_lineshape
+
+    def bulid_ht_lsp(self, reldtdmdq, fc_ints_q, eneaxis=None, temp=4, sigma=[10, 10], zpl_lorentzian=True, gamma=1):
+        r"""
+        Build the Herzberg-Teller (HT) lineshape function.
+
+        This corresponds to the pure HT term:
+
+        .. math::
+
+            I_{\mathrm{HT}}(E) \propto
+            \left(\frac{d\mu}{dQ}\right)^2
+            \sum_{n_i,n_f} p_{n_i}(T)\,
+            |Q_{n_i n_f}|^2\,G(E; E_{n_i n_f}, \sigma)
+
+        Parameters
+        ----------
+        reldtdmdq : float
+            Derivative of the transition dipole moment with respect to $Q$,
+            expressed in atomic units scaled to Å·amu$^{1/2}$.
+        fc_ints_q : ndarray
+            Precomputed integrals $\langle \chi \mid Q \mid \chi \rangle$.
+        eneaxis, temp, sigma, zpl_lorentzian, gamma : see `bulid_fc_lsp`.
+
+        Returns
+        -------
+        eneaxis : ndarray
+            Energy axis (meV).
+        ht_lineshape : ndarray
+            Computed HT contribution to the lineshape.
+        """
+
+        if eneaxis is None:
+            # meV
+            eneaxis = np.linspace(-1000, 1000, 2001)
+
+        energy_v = -self.omega_i * np.arange(self.ni)[:, None] + self.omega_f * np.arange(self.nf)[None, :]
+
+        prefactors = self.BZ(self.omega_i * np.arange(self.ni), temp)
+        # normalization
+        prefactors /= np.sum(prefactors)
+
+        lineshape = (fc_ints_q[:-1, :-1][:, :, None]**2 * self.Gaussian(eneaxis[None, None, :], energy_v[:-1, :-1, None], sigma))
+        if zpl_lorentzian:
+            lineshape[0, 0, :] = (fc_ints_q[0, 0]**2 * self.Lorentzian(eneaxis, 0.0, gamma))
+        lineshape = np.sum(prefactors[:-1, None, None] * lineshape, axis=(0, 1))
+
+        lineshape = lineshape * (reldtdmdq / (1e-10 * constants.physical_constants["atomic mass constant"][0] ** 0.5))**2
+
+        self.eneaxis = eneaxis
+        self.ht_lineshape = lineshape
+
+        return self.eneaxis, self.ht_lineshape
 
     def compute_spectrum(self, eneaxis=None, linshape=None, tdm=1.0, zpl=0.0, spectrum_type="PL"):
         r"""
