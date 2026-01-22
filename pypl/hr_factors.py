@@ -286,3 +286,36 @@ class hr_factors:
                 deltaq**2 * self.freqs[self.nom_translational + self.nom_imag_freq :] / 2 / constants.hbar,
             )
         )
+
+    def compute_dH_dq(self, nac, de):
+        r"""
+        Compute electron-phonon matrix element.
+
+        .. math::
+
+            \langle I | \frac{\partial H_e}{\partial Q} | F \rangle = \sum_{\alpha=1}^N \sum_{i=x,y,z} \frac{X_{IF, \alpha i}}{\sqrt{M_\alpha}} e_{k, \alpha i}
+
+        Parameters
+        ----------
+        nac : ndarray of shape (N, 3)
+            Nonadiabatic coupling matrix in 1/m (SI units).
+        de : float
+            Electron energy difference in J (SI units).
+
+        Notes
+        -----
+        The computed electron-phonon matrix element is stored in ``self.dH_dq``.
+        """
+
+        mass_nac = nac * de * np.power(self.masses, -0.5)[:, None]
+        mass_nac = mass_nac.ravel()
+
+        modes = np.reshape(self.modes, (self.nom, self.nom))
+        dH_dq = np.dot(modes[self.nom_translational + self.nom_imag_freq :, :], mass_nac)
+
+        self.dH_dq = np.concatenate(
+            (
+                np.zeros(self.nom_translational + self.nom_imag_freq, dtype=np.float64),
+                dH_dq,
+            )
+        )

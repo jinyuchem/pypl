@@ -12,6 +12,7 @@ class lineshape:
     ----------
     hrf : dictionary
         hrf['freqs'] for phonon frequency. hrf['hr_factors'] for partial Huang-Rhys factors.
+        For non-radiative rate calculations, hrf['nac'] for nonadiabatic coupling matrix.
     """
 
     def __init__(self, hrf):
@@ -233,6 +234,156 @@ class lineshape:
             warnings.warn(
                 f"Non-negligible imaginary component in FFT result: |Im(F_w)| / |Re(F_w)| = {imag_ratio:.2e}. "
                 "This may indicate numerical noise or asymmetry in G(t). Using only the real part.",
+                UserWarning,
+            )
+
+        lineshape = np.real(F_w)
+
+        # Sort output by energy (should already be sorted, but just to be safe)
+        sort_idx = np.argsort(energy_axis_out)
+        energy_axis_out = energy_axis_out[sort_idx]
+        lineshape = lineshape[sort_idx]
+
+        # Normalize
+        lineshape = lineshape / constants.hbar * constants.eV / 2 / np.pi
+
+        print(
+            "Integral check:",
+            np.sum(lineshape) * (energy_axis_out[1] - energy_axis_out[0]),
+        )
+
+        self.lineshape = (energy_axis_out, lineshape)
+
+    def compute_nonrad_lineshape_fft(self, temp, sigma, zpl_broadening, energy_axis):
+        r"""
+        Compute the nonradiative lineshape function by FFT of the time-domain correlation.
+
+        The time-domain generating function is
+
+        .. math::
+
+            H(t) &= \left[ \sum_k |M_k|^2 D_k (t) \right] G(t), \\\\
+            D_k (t) &= \frac{\hbar}{2\omega_k} \left\{ e^{i\omega_k t} + 2 n_k \cos (\omega_k t) + S_k \left[ - e^{i\omega_k t} - 2i n_k \sin (\omega_k t) + 1 \right]^2 \right\}, \\\\
+            G(t) &= \exp \Big[ S(t) - S(0) + 2C(t) - 2C(0) \Big],
+
+        where
+
+        .. math::
+
+            S(t) &= \sum_k S_k \exp\!\left(-\frac{\sigma_k^2t^2}{2\hbar^2}\right) e^{i \omega_k t}, \\\\
+            C(t) &= \sum_k n_k S_k \exp\!\left(-\frac{\sigma_k^2t^2}{2\hbar^2}\right) \cos(\omega_k t).
+
+        The frequency-domain lineshape is then obtained as
+
+        .. math::
+
+            A(\hbar\omega) = \frac{1}{2\pi\hbar} \!\int dt \exp \left(i \omega t - \frac{|t| \gamma_\mathrm{ZPL}}{\hbar} \right) H(t).
+
+        Parameters
+        ----------
+        temp : float
+            Temperature in Kelvin.
+        sigma : list of float
+            Two-element list ``[sigma0, sigma1]`` for phonon broadening
+            parameters (in meV).
+        zpl_broadening : float
+            Zero-phonon line Lorentzian broadening (HWHM) in meV.
+        energy_axis : ndarray
+            Target energy axis in meV.
+
+        Notes
+        -----
+        The computed lineshape is stored in the attribute ``self.lineshape``,
+        a tuple ``(energy_axis, A(E))`` where ``energy_axis`` is in meV
+        and ``A(E)`` is the computed lineshape.
+        """
+
+        if self.hrf['dH_dq'] is None:
+            raise ValueError("NAC not provided. Please provide NAC.")
+
+        # eV / amu^{1/2} / \AA to J / kg^{1/2} / m
+        nac_copy = self.hrf['dH_dq'] * constants.eV / constants.physical_constants['atomic mass constant'][0] / 1e-10
+
+        self.temp = temp
+        # meV to J
+        self.sigma = np.array(sigma) * constants.eV * 1e-3
+        self.zpl_broadening = zpl_broadening * constants.eV * 1e-3
+        self.energy_axis = energy_axis * constants.eV * 1e-3
+
+        # Construct time axis from energy axis using FFT frequency convention
+        d_energy = self.energy_axis[1] - self.energy_axis[0]  # Energy spacing in J
+        d_omega = d_energy / constants.hbar  # Angular frequency spacing in rad/s
+
+        n_points = len(self.energy_axis)
+        d_t = 2 * np.pi / (n_points * d_omega)  # Time spacing
+        t_max = n_points * d_t / 2
+        time_axis = np.linspace(-t_max, t_max, n_points, endpoint=True)
+
+        print("time_axis range:", time_axis.min(), "to", time_axis.max())
+        print("d_t (s):", d_t)
+
+        self.f_sigma()
+        self.ph_occ = 1 / (np.exp((self.hrf["freqs"] * constants.hbar) / (constants.Boltzmann * self.temp)) - 1)
+
+        # Compute D(t)
+        D_t = np.zeros((self.hrf["freqs"].shape[0], n_points), dtype=np.complex128)
+        for i in range(self.hrf["freqs"].shape[0]):
+            if temp > 0.0:
+                D_t[i] = (constants.hbar / (2 * self.hrf["freqs"][i])) * (
+                    np.exp(1j * self.hrf["freqs"][i] * time_axis)
+                    + 2 * self.ph_occ[i] * np.cos(self.hrf["freqs"][i] * time_axis)
+                    + self.hrf["hr_factors"][i] * (- np.exp(-1j * self.hrf["freqs"][i] * time_axis)
+                    - 2j * self.ph_occ[i] * np.sin(self.hrf["freqs"][i] * time_axis) + 1)**2
+                )
+            else:
+                D_t[i] = (constants.hbar / (2 * self.hrf["freqs"][i])) * (
+                    np.exp(1j * self.hrf["freqs"][i] * time_axis)
+                    + self.hrf["hr_factors"][i] * (- np.exp(-1j * self.hrf["freqs"][i] * time_axis) + 1)**2
+                )
+
+        # Compute S(t)
+        gauss_t = np.exp(-0.5 * (self.all_sigma[:, None] ** 2 / constants.hbar**2) * (time_axis[None, :] ** 2))
+        phase_t = np.exp(1j * self.hrf["freqs"][:, None] * time_axis[None, :])
+        S_t_modes = gauss_t * phase_t
+        S_t = np.dot(self.hrf["hr_factors"], S_t_modes)
+        S_0 = np.sum(self.hrf["hr_factors"])
+
+        # Compute C(t) if T > 0
+        if temp > 0.0:
+            cos_t = np.cos(self.hrf["freqs"][:, None] * time_axis[None, :])
+            C_t_modes = gauss_t * cos_t * self.ph_occ[:, None]
+            C_t = np.dot(self.hrf["hr_factors"], C_t_modes)
+            C_0 = np.sum(self.hrf["hr_factors"] * self.ph_occ)
+            exponent = (S_t - S_0) + 2.0 * (C_t - C_0)
+        else:
+            exponent = S_t - S_0
+
+        # Compute H(t)
+        H_t = np.dot(nac_copy**2, D_t) * np.exp(exponent)
+
+        # Time-domain ZPL damping
+        zpl_damping = np.exp(-np.abs(time_axis) * (self.zpl_broadening / constants.hbar))
+        H_t *= zpl_damping
+
+        # FFT
+        H_t_shifted = np.fft.ifftshift(H_t)
+        F_w = d_t * np.fft.fftshift(np.fft.fft(H_t_shifted))
+
+        # Construct the corresponding angular frequency axis
+        omega = 2 * np.pi * np.fft.fftshift(np.fft.fftfreq(n_points, d_t))  # rad/s
+
+        # Convert to energy axis in meV
+        energy_axis_out = (constants.hbar * omega) / (constants.eV * 1e-3)  # meV
+
+        print("Energy range (meV):", energy_axis_out.min(), "to", energy_axis_out.max())
+        print("d_E (meV):", energy_axis_out[1] - energy_axis_out[0])
+
+        # Check imaginary part
+        imag_ratio = np.linalg.norm(F_w.imag) / np.linalg.norm(F_w.real)
+        if imag_ratio > 1e-10:
+            warnings.warn(
+                f"Non-negligible imaginary component in FFT result: |Im(F_w)| / |Re(F_w)| = {imag_ratio:.2e}. "
+                "This may indicate numerical noise or asymmetry in H(t). Using only the real part.",
                 UserWarning,
             )
 
