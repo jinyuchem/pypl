@@ -2,7 +2,7 @@
 #SBATCH --job-name=NVD1A1
 #SBATCH --output=job.out
 #SBATCH --error=job.err
-#SBATCH --time=3:00:00
+#SBATCH --time=8:30:00
 #SBATCH --partition=gagalli-csl2
 #SBATCH --account=pi-gagalli
 #SBATCH --qos=gagalli-csl2
@@ -22,4 +22,5 @@ BINDIR=/project/gagalli/svillani/WEST-devel-origin/QEdir/bin
 
 # mpirun -n 48 ${BINDIR}/pw.x -nb 4 < pw.in > pw.out
 # mpirun -n 48 ${BINDIR}/wbse.x -nb 4 -i wbse.in > wbse.out
-mpirun -n 48 ${BINDIR}/wbse.x -nb 4 -i wbse.in > wbse_42.out
+mpirun -n 48 ${BINDIR}/wbse.x -nb 4 -i wbse_nac42_force2.in > wbse_nac42_force2.out
+mpirun -n 48 ${BINDIR}/wbse.x -nb 4 -i wbse_nac43_force3.in > wbse_nac43_force3.out

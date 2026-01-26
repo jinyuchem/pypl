@@ -1,6 +1,6 @@
 input_west:
   qe_prefix: pwscf
-  west_prefix: pwscf
+  west_prefix: west
   outdir: ./
 
 wbse_init_control:
@@ -26,4 +26,7 @@ wbse_control:
   l_print_spin_flip_kernel: False
   spin_flip_cut: 0.001
   l_forces: True
-  forces_state: 4
+  forces_state: 2
+  l_eenac: True
+  eenac_stateI: 4
+  eenac_stateJ: 2

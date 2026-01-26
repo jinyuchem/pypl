@@ -293,7 +293,7 @@ class hr_factors:
 
         .. math::
 
-            \langle I | \frac{\partial H_e}{\partial Q} | F \rangle = \sum_{\alpha=1}^N \sum_{i=x,y,z} \frac{X_{IF, \alpha i}}{\sqrt{M_\alpha}} e_{k, \alpha i}
+            \langle I | \frac{\partial H_e}{\partial Q} | F \rangle = (E_F - E_I) \sum_{\alpha=1}^N \sum_{i=x,y,z} \frac{X_{IF, \alpha i}}{\sqrt{M_\alpha}} e_{k, \alpha i}
 
         Parameters
         ----------

@@ -14,6 +14,14 @@ Huang-Rhys solver
     :undoc-members:
     :show-inheritance:
 
+Huang-Rhys solver for non-radiative transition rates
+-----------------------------------------------------
+
+.. automodule:: pypl.hr_nonrad_solver
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
 Lineshape
 ---------
 

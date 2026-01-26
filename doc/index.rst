@@ -1,12 +1,13 @@
 Welcome to the documentation of PyPL |version|
 ==============================================
 
-**PyPL** is designed to compute vibrationally resolved spectra of point defects.
+**PyPL** is designed to study multi-phonon processes of point defects.
 
 Features:
 
    - Calculation of vibrationally resolved photoluminescence and absorption spectra using Huang-Rhys theory and the generating function approach.
    - Calculation of vibrationally resolved optical spectra using the one-dimensional configurational coordinate diagram (1D CCD) approach.
+   - Calculation of non-radiative transition rates.
 
 --------
 
@@ -25,7 +26,7 @@ Features:
       Instructions on how to install the **PyPL** package.
 
    :ref:`tutorial`
-      Compact demonstration of usage of **PyPL** for computing vibrationally resolved photoluminescence and absorption spectra of point defects.
+      Compact demonstration of usage of **PyPL** for studying multi-phonon processes of point defects, including vibrationally resolved photoluminescence and absorption spectra and non-radiative transition rates.
 
    :ref:`documentation`
       Detailed documentation of the **PyPL** package.

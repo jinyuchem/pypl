@@ -302,7 +302,9 @@ class lineshape:
             raise ValueError("NAC not provided. Please provide NAC.")
 
         # eV / amu^{1/2} / \AA to J / kg^{1/2} / m
-        nac_copy = self.hrf['dH_dq'] * constants.eV / constants.physical_constants['atomic mass constant'][0] / 1e-10
+        # nac_copy = self.hrf['dH_dq'] * constants.eV / constants.physical_constants['atomic mass constant'][0] / 1e-10
+        # NOTE: the unit is already in J / kg^{1/2} / m
+        nac_copy = self.hrf['dH_dq'].copy()
 
         self.temp = temp
         # meV to J
@@ -329,17 +331,23 @@ class lineshape:
         D_t = np.zeros((self.hrf["freqs"].shape[0], n_points), dtype=np.complex128)
         for i in range(self.hrf["freqs"].shape[0]):
             if temp > 0.0:
+                # D_t[i] = (constants.hbar / (2 * self.hrf["freqs"][i])) * (
+                #     np.exp(1j * self.hrf["freqs"][i] * time_axis)
+                #     + 2 * self.ph_occ[i] * np.cos(self.hrf["freqs"][i] * time_axis)
+                #     + self.hrf["hr_factors"][i] * (- np.exp(-1j * self.hrf["freqs"][i] * time_axis)
+                #     - 2j * self.ph_occ[i] * np.sin(self.hrf["freqs"][i] * time_axis) + 1)**2
+                # ) * np.exp(-0.5 * (self.all_sigma[i] ** 2 / constants.hbar**2) * (time_axis ** 2))
                 D_t[i] = (constants.hbar / (2 * self.hrf["freqs"][i])) * (
-                    np.exp(1j * self.hrf["freqs"][i] * time_axis)
-                    + 2 * self.ph_occ[i] * np.cos(self.hrf["freqs"][i] * time_axis)
-                    + self.hrf["hr_factors"][i] * (- np.exp(-1j * self.hrf["freqs"][i] * time_axis)
-                    - 2j * self.ph_occ[i] * np.sin(self.hrf["freqs"][i] * time_axis) + 1)**2
-                )
+                    (self.ph_occ[i] + 1) * np.exp(1j * self.hrf["freqs"][i] * time_axis)
+                    + self.ph_occ[i] * np.exp(-1j * self.hrf["freqs"][i] * time_axis)
+                    + self.hrf["hr_factors"][i] * (- (self.ph_occ[i] + 1) * np.exp(1j * self.hrf["freqs"][i] * time_axis)
+                    + self.ph_occ[i] * np.exp(-1j * self.hrf["freqs"][i] * time_axis) + 1)**2
+                ) * np.exp(-0.5 * (self.all_sigma[i] ** 2 / constants.hbar**2) * (time_axis ** 2))
             else:
                 D_t[i] = (constants.hbar / (2 * self.hrf["freqs"][i])) * (
                     np.exp(1j * self.hrf["freqs"][i] * time_axis)
                     + self.hrf["hr_factors"][i] * (- np.exp(-1j * self.hrf["freqs"][i] * time_axis) + 1)**2
-                )
+                ) * np.exp(-0.5 * (self.all_sigma[i] ** 2 / constants.hbar**2) * (time_axis ** 2))
 
         # Compute S(t)
         gauss_t = np.exp(-0.5 * (self.all_sigma[:, None] ** 2 / constants.hbar**2) * (time_axis[None, :] ** 2))
@@ -395,7 +403,8 @@ class lineshape:
         lineshape = lineshape[sort_idx]
 
         # Normalize
-        lineshape = lineshape / constants.hbar * constants.eV / 2 / np.pi
+        # lineshape = lineshape / constants.hbar * constants.eV / 2 / np.pi
+        lineshape = lineshape / constants.hbar / 2 / np.pi
 
         print(
             "Integral check:",

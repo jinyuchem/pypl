@@ -33,6 +33,12 @@ and
   	publisher = {Nature Publishing Group UK London},
     }
 
+If you use **PyPL** to calculate nonradiative transition rates, please consider citing
+
+.. code-block:: tex
+
+    @article{To be added}
+
 The development of **PyPL** is funded by `MICCoM <https://miccom-center.org/>`_, as part of the CMS Program funded by the U.S. DOE-BES.
 
 Developers

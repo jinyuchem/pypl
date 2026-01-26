@@ -1,12 +1,12 @@
 #!/bin/bash
-#SBATCH --job-name=NVD1E
+#SBATCH --job-name=NVDDDH
 #SBATCH --output=job.out
 #SBATCH --error=job.err
-#SBATCH --time=3:00:00
+#SBATCH --time=12:30:00
 #SBATCH --partition=gagalli-csl2
 #SBATCH --account=pi-gagalli
 #SBATCH --qos=gagalli-csl2
-#SBATCH --nodes=1
+#SBATCH --nodes=4
 #SBATCH --ntasks-per-node=48
 
 module load intel/19.1.1
@@ -20,5 +20,12 @@ export OMP_NUM_THREADS=1
 
 BINDIR=/project/gagalli/svillani/WEST-devel-origin/QEdir/bin
 
-mpirun -n 48 ${BINDIR}/pw.x -nb 4 < pw.in > pw.out
-mpirun -n 48 ${BINDIR}/wbse.x -nb 4 -i wbse.in > wbse.out
+NP=192
+NB=4
+
+# mpirun -n $NP ${BINDIR}/pw.x -nb $NB -i pw.in > pw.out
+# sleep 10
+# mpirun -n $NP ${BINDIR}/wbse_init.x -ni $NB -i wbse_init.in > wbse_init.out
+# sleep 10
+mpirun -n $NP ${BINDIR}/wbse.x -nb $NB -i wbse_nac42_force2.in > wbse_nac42_force2.out
+mpirun -n $NP ${BINDIR}/wbse.x -nb $NB -i wbse_nac43_force3.in > wbse_nac43_force3.out

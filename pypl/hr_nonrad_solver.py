@@ -50,7 +50,7 @@ class hr_nonrad_solver(hr_solver):
         dict
             Dictionary with keys:
             - ``'freqs'`` : ndarray of shape (M,), phonon frequencies in rad/s.
-            - ``'hr_factors'`` : ndarray of shape (M,), Huang–Rhys factors :math:`S_k`.
+            - ``'hr_factors'`` : ndarray of shape (M,), Huang-Rhys factors :math:`S_k`.
         """
 
         print("Computing electron-phonon matrix element using nonadiabatic coupling matrix.")
@@ -81,10 +81,11 @@ class hr_nonrad_solver(hr_solver):
 
         .. math::
 
-            B(\hbar\omega) =
-            \sum_k |M_k|^2 \, G(\hbar\omega; \hbar\omega_k, \sigma(\omega_k))
+            B(E) =
+            \sum_k \frac{\hbar}{2\omega_k} |M_k|^2 [S_k G(E; 0, \hbar\sigma(\omega_k)) + (1 - 2 S_k) G(E; \hbar\omega_k, \hbar\sigma(\omega_k)) + S_k G(E; 2 \hbar\omega_k, \hbar\sigma(\omega_k))]
 
-        where :math:`M_k` is the electron-phonon matrix element and
+        where :math:`M_k` is the electron-phonon matrix element,
+        :math:`S_k` is the partial Huang–Rhys factor,
         :math:`G` is a normalized Gaussian.
 
         Parameters
@@ -113,17 +114,33 @@ class hr_nonrad_solver(hr_solver):
 
         nom = hrf_dict["freqs"].shape[0]
 
-        gfxns = np.zeros((nom, energy_axis.shape[0]))
+        gfxns_0 = np.zeros((nom, energy_axis.shape[0]))
+        gfxns_1 = np.zeros((nom, energy_axis.shape[0]))
+        gfxns_2 = np.zeros((nom, energy_axis.shape[0]))
 
         collect_sigmas = self.f_sigma(hrf_dict["freqs"], sigma)
 
-        gfxns[:, :] = self.gaussian(
+        gfxns_0[:, :] = self.gaussian(energy_axis[None, :], 0.0, collect_sigmas[:, None])
+
+        gfxns_1[:, :] = self.gaussian(
             energy_axis[None, :],
             hrf_dict["freqs"][:, None] * constants.hbar / constants.eV * 1000,
             collect_sigmas[:, None],
         )
 
-        spectral_density = np.dot(hrf_dict["dH_dq"]**2, gfxns)
+        gfxns_2[:, :] = self.gaussian(
+            energy_axis[None, :],
+            2 * hrf_dict["freqs"][:, None] * constants.hbar / constants.eV * 1000,
+            collect_sigmas[:, None],
+        )
+
+        spectral_density = (
+            np.dot(hrf_dict["dH_dq"]**2 * hrf_dict["hr_factors"] * constants.hbar / (2 * hrf_dict["freqs"]), gfxns_0)
+            + np.dot(hrf_dict["dH_dq"]**2 * (1 - 2 * hrf_dict["hr_factors"]) * constants.hbar / (2 * hrf_dict["freqs"]), gfxns_1)
+            + np.dot(hrf_dict["dH_dq"]**2 * hrf_dict["hr_factors"] * constants.hbar / (2 * hrf_dict["freqs"]), gfxns_2)
+        )
+        # NOTE: unit conversion: from J^2 * meV^-1 to meV
+        spectral_density *= (1 / constants.eV / 1e-3)**2
         return energy_axis, spectral_density
 
     def compute_nonrad_lineshape_fft(
